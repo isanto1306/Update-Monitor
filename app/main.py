@@ -10471,9 +10471,11 @@ def discover_local_docker_stacks():
         unknown = []
         for line in inventory.splitlines():
             fields = line.split("\t")
-            if len(fields) != 5:
-                # Do not silently skip an unfamiliar Docker format.
+            # run() strips terminal whitespace, including empty trailing
+            # Docker label columns on the last line.
+            if not (2 <= len(fields) <= 5):
                 return
+            fields += [""] * (5 - len(fields))
             container_id, name, project, config_files, working_dir = [
                 value.strip() for value in fields
             ]
