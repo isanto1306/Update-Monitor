@@ -44,19 +44,19 @@ def replace_once(old, new, label):
 
 
 # Active release markers.
-text = re.sub(r'(\?v=)\d+\.\d+\.\d+', lambda m: m.group(1) + target, text)
+text = re.sub(r'(\?v=)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?', lambda m: m.group(1) + target, text)
 text = re.sub(
-    r'(<div class="system-info-value" id="systemInfoVersion">v)\d+\.\d+\.\d+(</div>)',
+    r'(<div class="system-info-value" id="systemInfoVersion">v)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?(</div>)',
     lambda m: m.group(1) + target + m.group(2),
     text,
 )
 text = re.sub(
-    r'(/update-channel\.js\?v=)\d+\.\d+\.\d+',
+    r'(/update-channel\.js\?v=)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?',
     lambda m: m.group(1) + target,
     text,
 )
 text = re.sub(
-    r"(const UPDATE_MONITOR_VERSION = 'v)\d+\.\d+\.\d+(';)",
+    r"(const UPDATE_MONITOR_VERSION = 'v)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?(';)",
     lambda m: m.group(1) + target + m.group(2),
     text,
 )
