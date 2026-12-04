@@ -35,7 +35,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-VERSION = "0.3.432"
+VERSION = "0.3.433-beta.1"
 STATIC_DIR = Path(os.getenv("UPDATE_MONITOR_STATIC_DIR", "/app/static"))
 CACHE_DIR = Path(os.getenv("UPDATE_MONITOR_CACHE_DIR", "/app/cache"))
 SCAN_FILE = CACHE_DIR / "scan.json"
@@ -119,6 +119,46 @@ ICON_SOURCE_MAP_GUARD = threading.Lock()
 ICON_SOURCE_MAP = {}
 CASAOS_URL_FILE = Path("/host/run/casaos/app-management.url")
 MESSAGE_BUS_URL_FILE = Path("/host/run/casaos/message-bus.url")
+
+# Read-only ZimaOS metadata changes infrequently. Share one response between the
+# title, icon and service-image catalogues, rather than making three requests.
+# A manual scan or a successful Compose mutation invalidates this cache.
+ZIMAOS_COMPOSE_METADATA_TTL_SECONDS = 15 * 60
+_zimaos_compose_metadata_lock = threading.Lock()
+_zimaos_compose_metadata_cache = {"data": None, "expires_at": 0.0}
+
+
+def invalidate_zimaos_compose_metadata():
+    with _zimaos_compose_metadata_lock:
+        _zimaos_compose_metadata_cache["data"] = None
+        _zimaos_compose_metadata_cache["expires_at"] = 0.0
+
+
+def zimaos_compose_metadata():
+    """Obtain one up-to-date ZimaOS Compose catalogue with a 15-minute TTL."""
+    with _zimaos_compose_metadata_lock:
+        data = _zimaos_compose_metadata_cache["data"]
+        if data is not None and time.monotonic() < _zimaos_compose_metadata_cache["expires_at"]:
+            return data
+
+        status, raw = casaos_request(
+            "/v2/app_management/compose",
+            method="GET",
+            accept="application/json",
+            timeout=20,
+        )
+        if status != 200:
+            raise RuntimeError(f"ZimaOS Compose metadata HTTP {status}")
+        payload = json.loads(raw or "{}")
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict):
+            raise RuntimeError("Invalid ZimaOS Compose metadata response")
+        _zimaos_compose_metadata_cache["data"] = data
+        _zimaos_compose_metadata_cache["expires_at"] = (
+            time.monotonic() + ZIMAOS_COMPOSE_METADATA_TTL_SECONDS
+        )
+        return data
+
 
 
 def require_private_env(name, min_length):
@@ -3796,18 +3836,7 @@ def icon_from_compose_text(text):
 def casaos_icon_catalog():
     """Index ZimaOS' canonical Compose icon by all useful app/container aliases."""
     try:
-        status, raw = casaos_request(
-            "/v2/app_management/compose",
-            method="GET",
-            accept="application/json",
-            timeout=20,
-        )
-        if status != 200:
-            return {}
-        payload = json.loads(raw or "{}")
-        data = payload.get("data") or {}
-        if not isinstance(data, dict):
-            return {}
+        data = zimaos_compose_metadata()
     except Exception:
         return {}
 
@@ -3898,18 +3927,7 @@ def _title_value(value):
 def casaos_title_catalog():
     """Index ZimaOS display titles by app, Compose, service and container aliases."""
     try:
-        status, raw = casaos_request(
-            "/v2/app_management/compose",
-            method="GET",
-            accept="application/json",
-            timeout=20,
-        )
-        if status != 200:
-            return {}
-        payload = json.loads(raw or "{}")
-        data = payload.get("data") or {}
-        if not isinstance(data, dict):
-            return {}
+        data = zimaos_compose_metadata()
     except Exception:
         return {}
 
@@ -6133,18 +6151,7 @@ def remember_image_source_assignment(
 def casaos_compose_service_image_catalog():
     """Read ZimaOS structured Compose data: project -> service -> image."""
     try:
-        status, raw = casaos_request(
-            "/v2/app_management/compose",
-            method="GET",
-            accept="application/json",
-            timeout=20,
-        )
-        if status != 200:
-            return {}
-        payload = json.loads(raw or "{}")
-        data = payload.get("data") or {}
-        if not isinstance(data, dict):
-            return {}
+        data = zimaos_compose_metadata()
     except Exception:
         return {}
 
@@ -10423,9 +10430,19 @@ def _prune_removed_stacks_from_scan_snapshot(stack_keys):
 DOCKER_DISCOVERY_INTERVAL_SECONDS = 60
 docker_discovery_wakeup = threading.Event()
 docker_discovery_lock = threading.Lock()
+_docker_discovery_unknown_signature = None
+
 
 def discover_local_docker_stacks():
-    """Reconcile the local Docker topology, without remote version lookups."""
+    """Discover new Compose stacks with a cheap Docker inventory first.
+
+    Previously each 60-second fallback fetched all containers/images, Compose
+    YAML and ZimaOS app-management metadata even when nothing had changed.
+    Existing cards get live state from /api/runtime-status; discovering a new
+    stack only needs to inspect containers belonging to unknown stack keys.
+    """
+    global _docker_discovery_unknown_signature
+
     if not docker_discovery_lock.acquire(blocking=False):
         return
     try:
@@ -10434,17 +10451,57 @@ def discover_local_docker_stacks():
         with scan_lock:
             if scan_state.get("state") == "scanning":
                 return
-            known = {str(a.get("stack_key") or "") for a in scan_state.get("apps") or []}
-        snapshot = collect_current_local_scan_cache_snapshot()
-        missing = set(snapshot.get("stacks") or {}) - known
-        if not missing:
-            return
-        rc, ids_raw, err = run(["docker", "ps", "-aq"], timeout=20)
+            known = {
+                str(app.get("stack_key") or "")
+                for app in scan_state.get("apps") or []
+            }
+
+        rc, inventory, err = run(
+            [
+                "docker", "ps", "-a", "--no-trunc", "--format",
+                '{{.ID}}\t{{.Names}}\t{{.Label "com.docker.compose.project"}}'
+                '\t{{.Label "com.docker.compose.project.config_files"}}'
+                '\t{{.Label "com.docker.compose.project.working_dir"}}',
+            ],
+            timeout=20,
+        )
         if rc != 0:
             return
-        ids = [x.strip() for x in ids_raw.splitlines() if x.strip()]
-        if not ids:
+
+        unknown = []
+        for line in inventory.splitlines():
+            fields = line.split("\t")
+            # run() strips terminal whitespace, including empty trailing
+            # Docker label columns on the last line.
+            if not (2 <= len(fields) <= 5):
+                return
+            fields += [""] * (5 - len(fields))
+            container_id, name, project, config_files, working_dir = [
+                value.strip() for value in fields
+            ]
+            if not container_id or not name:
+                continue
+            if config_files:
+                key = "config:" + config_files
+            elif working_dir:
+                key = "workdir:" + working_dir
+            elif project:
+                key = "project:" + project
+            else:
+                key = "container:" + name
+            if key not in known:
+                unknown.append((container_id, key))
+
+        signature = tuple(sorted(unknown))
+        if not signature:
+            _docker_discovery_unknown_signature = signature
             return
+        if signature == _docker_discovery_unknown_signature:
+            return
+
+        # Inspect only previously unknown stacks; do not inventory every
+        # installed image or read ZimaOS Compose data every minute.
+        ids = sorted({container_id for container_id, _ in unknown})
         rc, raw, err = run(["docker", "inspect"] + ids, timeout=60)
         if rc != 0:
             return
@@ -10452,7 +10509,7 @@ def discover_local_docker_stacks():
         for container in select_current_compose_containers(json.loads(raw)):
             meta = container_stack_metadata(container)
             key = meta["stack_key"]
-            if key not in missing:
+            if key in known:
                 continue
             entry = found.setdefault(key, {"meta": meta, "containers": []})
             entry["containers"].append({
@@ -10463,13 +10520,17 @@ def discover_local_docker_stacks():
                 "ports": container_published_ports(container),
                 "runtime_image_ref": (container.get("Config") or {}).get("Image", ""),
             })
+
         if not found:
+            _docker_discovery_unknown_signature = signature
             return
+
+        added = []
         with scan_lock:
             if app_update_lock.locked() or scan_state.get("state") == "scanning":
                 return
             apps = scan_state.setdefault("apps", [])
-            present = {str(a.get("stack_key") or "") for a in apps}
+            present = {str(app.get("stack_key") or "") for app in apps}
             for key, entry in found.items():
                 if key in present:
                     continue
@@ -10489,11 +10550,18 @@ def discover_local_docker_stacks():
                     "container_count": len(entry["containers"]),
                     "update_count": 0,
                 })
-            save_json(SCAN_FILE, scan_state)
-        for i, key in enumerate(found):
-            schedule_app_scan(key, delay=0.5 + 0.2 * i)
+                added.append(key)
+            if added:
+                save_json(SCAN_FILE, scan_state)
+
+        _docker_discovery_unknown_signature = signature
+        if added:
+            invalidate_zimaos_compose_metadata()
+        for index, key in enumerate(added):
+            schedule_app_scan(key, delay=0.5 + 0.2 * index)
     finally:
         docker_discovery_lock.release()
+
 
 def docker_discovery_loop():
     """Use event notifications and a local fallback comparison every minute."""
@@ -14242,6 +14310,8 @@ def casaos_apply_compose(compose_project, yaml_text, dry_run):
     )
     if status != 200:
         raise RuntimeError(f"ZimaOS compose apply failed (HTTP {status})")
+    if not dry_run:
+        invalidate_zimaos_compose_metadata()
     return raw
 
 
@@ -14261,6 +14331,7 @@ def casaos_uninstall_compose(compose_project, delete_config_folder=False):
         raise RuntimeError(
             f"ZimaOS app uninstall failed (HTTP {status})"
         )
+    invalidate_zimaos_compose_metadata()
     return raw
 
 
@@ -20604,6 +20675,8 @@ def scan(request: Request):
             detail="Wait until the post-action verification is finished",
         )
 
+    # The user explicitly requested a fresh scan, bypassing cached ZimaOS metadata.
+    invalidate_zimaos_compose_metadata()
     started = start_scan(origin="manual-api")
     return {
         "started": started,
@@ -20649,6 +20722,7 @@ def app_scan(data: AppScanRequest, request: Request):
         # A damaged cache file must not prevent the actual Docker check.
         pass
 
+    invalidate_zimaos_compose_metadata()
     started = start_app_scan(stack_key)
     if not started:
         raise HTTPException(

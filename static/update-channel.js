@@ -35,7 +35,7 @@ cardTitleDescenderFix.textContent='.update-card-title{line-height:1.18 !importan
 document.head.appendChild(cardTitleDescenderFix);
 
 var style=document.createElement('style');
-style.id='um-update-channel-v0432';
+style.id='um-update-channel-v0433';
 style.textContent=[
 '.update-channel-entry{margin-top:10px;padding-top:10px;border-top:0;}',
 '.update-detail-image:has(+ .update-channel-entry){border-bottom:1px solid rgba(91,156,255,.42) !important;}',

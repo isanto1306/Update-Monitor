@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'app/main.py'
+      - 'tests/test_performance_discovery.py'
       - '.github/workflows/docker-discovery-validation.yml'
   push:
     branches:
@@ -28,7 +29,9 @@ jobs:
           for name in ("discover_local_docker_stacks", "docker_discovery_loop", "docker_discovery_event_loop"):
               assert name in funcs, name
           local=ast.get_source_segment(src,funcs["discover_local_docker_stacks"])
-          assert 'collect_current_local_scan_cache_snapshot()' in local
+          assert 'collect_current_local_scan_cache_snapshot()' not in local
+          assert '"docker", "ps"' in local
+          assert 'unknown' in local
           assert 'schedule_app_scan(' in local
           assert 'start_scan(' not in local
           assert 'scan_all(' not in local
@@ -39,3 +42,6 @@ jobs:
           assert 'origin="startup-new-stack"' not in startup
           print("Docker discovery syntax and invariants validated")
           PY
+
+      - name: Run Docker discovery and metadata-cache regression tests
+        run: python -m unittest discover -s tests -p test_performance_discovery.py -v
