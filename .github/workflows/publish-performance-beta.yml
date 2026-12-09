@@ -1,9 +1,9 @@
-name: Publish Update Monitor Christmas beta.5
+name: Publish Update Monitor Christmas beta.6
 
 on:
   push:
     branches:
-      - beta/christmas-0.3.433-beta5
+      - beta/christmas-0.3.433-beta6
     paths:
       - '.github/workflows/publish-performance-beta.yml'
       - 'app/**'
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   publish-beta:
-    if: github.ref == 'refs/heads/beta/christmas-0.3.433-beta5'
+    if: github.ref == 'refs/heads/beta/christmas-0.3.433-beta6'
     runs-on: ubuntu-latest
     steps:
       - name: Check out beta branch
@@ -41,7 +41,7 @@ jobs:
           node --test tests/test_holiday_snow.js
           version="$(sed -n 's/^  version: "\([^"]*\)"/\1/p' docker-compose.zimaos.yml | head -n1)"
           backend_version="$(sed -n 's/^VERSION = "\([^"]*\)"/\1/p' app/main.py | head -n1)"
-          test "$version" = "0.3.433-beta.5"
+          test "$version" = "0.3.433-beta.6"
           test "$version" = "$backend_version"
 
       - name: Validate synchronized frontend
@@ -67,7 +67,7 @@ jobs:
         shell: bash
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/update-monitor
-          VERSION: 0.3.433-beta.5
+          VERSION: 0.3.433-beta.6
         run: |
           set -euo pipefail
           if docker buildx imagetools inspect "${IMAGE}:${VERSION}" > /tmp/manifest-inspection.log 2>&1; then
@@ -87,12 +87,12 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/update-monitor:0.3.433-beta.5
+          tags: ghcr.io/${{ github.repository_owner }}/update-monitor:0.3.433-beta.6
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       # The Update Monitor "Update Kanal" selector discovers moving registry
-      # tags (:beta), not concrete prerelease versions (:0.3.433-beta.5).
+      # tags (:beta), not concrete prerelease versions (:0.3.433-beta.6).
       # Publish the verified image digest under both names. This step
       # must also run when the immutable version tag already exists.
       # Never modify :latest or any stable version tag.
@@ -100,7 +100,7 @@ jobs:
         shell: bash
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/update-monitor
-          VERSION: 0.3.433-beta.5
+          VERSION: 0.3.433-beta.6
         run: |
           set -euo pipefail
           docker buildx imagetools inspect "${IMAGE}:${VERSION}"

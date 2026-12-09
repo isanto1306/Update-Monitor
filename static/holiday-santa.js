@@ -23,7 +23,7 @@
 
     const ink = '#000000';
     const white = '#ffffff';
-    const hatRed = '#c91e33';
+    const christmasRed = '#c91e33';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -31,12 +31,13 @@
       ctx.beginPath();
       ctx.moveTo(...points[0]);
       for (const point of points.slice(1)) ctx.lineTo(...point);
-      ctx.strokeStyle = white;
-      ctx.lineWidth = 3.8;
-      ctx.stroke();
+      ctx.save();
+      ctx.shadowColor = white;
+      ctx.shadowBlur = 1.5 * scale;
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.35;
       ctx.stroke();
+      ctx.restore();
     }
 
     function outlined(fill = white) {
@@ -51,6 +52,29 @@
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
       outlined(fill);
+    }
+
+    function drawHand(x, y, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(-2.2, 0);
+      ctx.quadraticCurveTo(-2.5, -2, -.5, -2.6);
+      ctx.quadraticCurveTo(1, -4.8, 2, -3.2);
+      ctx.lineTo(1.7, -2.1);
+      ctx.bezierCurveTo(5.5, -1.6, 4.1, 2.8, 1.3, 2.8);
+      ctx.quadraticCurveTo(-2, 2.8, -2.2, 0);
+      ctx.closePath();
+      outlined();
+      ctx.beginPath();
+      ctx.moveTo(2.2, -.6);
+      ctx.lineTo(4, 0);
+      ctx.moveTo(1.9, .8);
+      ctx.lineTo(3.4, 1.5);
+      ctx.lineWidth = .65;
+      ctx.stroke();
+      ctx.restore();
     }
 
     function draw() {
@@ -109,7 +133,7 @@
         ctx.bezierCurveTo(-8, knotY + 31, -5, knotY + 14, knotX, knotY);
       }
       ctx.closePath();
-      outlined();
+      outlined(christmasRed);
       ctx.beginPath();
       if (open) {
         ctx.ellipse(26, knotY, 6, 2.8, 0, 0, Math.PI * 2);
@@ -118,7 +142,7 @@
         ctx.quadraticCurveTo(-28, knotY - 5, -19, knotY - 9);
         ctx.quadraticCurveTo(-15, knotY - 13, knotX, knotY);
       }
-      outlined(open ? ink : white);
+      outlined(open ? ink : christmasRed);
 
       for (const side of [-1, 1]) {
         const knee = side * stride * 10 + sit * (10 + side * 4);
@@ -127,10 +151,13 @@
         line([[0, hip], [knee, hip + 11 - sit * 7], [foot, footY], [foot + 4, footY + 2]]);
       }
       line([[2, head + 8], [0, hip]]);
-      line([[1, shoulder], [-4, shoulder + 8], [open ? 20 : knotX, knotY]]);
+      const grip = open ? 20 : knotX;
+      line([[1, shoulder], [-4, shoulder + 8], [grip, knotY]]);
+      drawHand(grip, knotY, open ? 0 : -1.7);
       const hand = open ? 26 + reach : 14 + stride * 7;
       const handY = open ? 57 - Math.abs(reach) : shoulder + 12;
-      line([[1, shoulder], [8, shoulder + 7], [hand, handY], [hand + 2, handY - 1]]);
+      line([[1, shoulder], [8, shoulder + 7], [hand, handY]]);
+      drawHand(hand, handY, open ? 1 : .25);
 
       circle(2, head, 9.5);
       ctx.beginPath();
@@ -148,7 +175,7 @@
       ctx.bezierCurveTo(-15, head - 8, -16, head - 13, -20, head - 11);
       ctx.bezierCurveTo(-13, head - 23, -4, head - 22, 7, head - 12);
       ctx.closePath();
-      outlined(hatRed);
+      outlined(christmasRed);
       ctx.beginPath();
       ctx.moveTo(-9, head - 7);
       ctx.quadraticCurveTo(-4, head - 13, 7, head - 13);
