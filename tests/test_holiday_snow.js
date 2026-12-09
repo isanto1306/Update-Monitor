@@ -123,3 +123,11 @@ test('language switch and cross-tab preference updates are reflected', () => {
   assert.equal(f.document.getElementById('holidaySnowToggle').checked, true);
   assert.ok(f.document.getElementById('umHolidaySnowLayer'));
 });
+
+// Ensure the holiday switch remains compact enough for the settings grid.
+test('holiday switch uses compact dimensions', () => {
+  const f = fixture();
+  const styles = f.document.getElementById('um-holiday-snow-style');
+  assert.ok(styles.textContent.includes('width:36px;height:21px'));
+  assert.ok(styles.textContent.includes('translateX(15px)'));
+});
