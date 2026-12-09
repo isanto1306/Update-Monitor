@@ -6,17 +6,17 @@ const vm = require('node:vm');
 const test = require('node:test');
 const source = fs.readFileSync('static/holiday-snow.js', 'utf8');
 
-function fixture() {
+function fixture(preferences = []) {
   const elements = new Map();
   const events = {};
-  const data = new Map();
+  const data = new Map(preferences);
   const motion = {matches: false, listeners: {}};
   motion.addEventListener = (name, callback) => {motion.listeners[name] = callback;};
 
   function element(id, tag) {
     const node = {
       id: id || '', tagName: tag || 'div', children: [],
-      style: {setProperty() {}}, handlers: {},
+      style: {setProperty(name, value) {this[name] = value;}}, handlers: {},
       parentNode: null, checked: false, value: '',
       setAttribute(name, value) {this[name] = String(value);},
       addEventListener(name, callback) {this.handlers[name] = callback;},
@@ -36,7 +36,7 @@ function fixture() {
       remove() {if (this.parentNode) this.parentNode.removeChild(this);},
       insertAdjacentElement(_where, child) {
         elements.set(child.id, child);
-        for (const id of ['holidaySnowLabel','holidaySnowHint','holidaySnowToggle']) {
+        for (const [, id] of child.innerHTML.matchAll(/id="([^"]+)"/g)) {
           elements.set(id, element(id));
         }
       }
@@ -130,4 +130,39 @@ test('holiday switch uses compact dimensions', () => {
   const styles = f.document.getElementById('um-holiday-snow-style');
   assert.ok(styles.textContent.includes('width:36px;height:21px'));
   assert.ok(styles.textContent.includes('translateX(15px)'));
+});
+
+test('sliders update existing snow, persist settings and restore them on load', () => {
+  const f = fixture([['updateMonitorHolidaySnowEnabled', 'true']]);
+  const size = f.elements.get('holidaySnowSize');
+  const count = f.elements.get('holidaySnowCount');
+  const layer = f.elements.get('umHolidaySnowLayer');
+  const firstFlake = layer.children[0];
+  size.value = '21';
+  size.handlers.input();
+  assert.equal(layer.style['--um-snow-size'], '21px');
+  assert.equal(f.elements.get('holidaySnowSizeValue').textContent, '21 px');
+  size.handlers.change();
+
+  count.value = '32';
+  count.handlers.input();
+  assert.equal(layer.children.length, 32);
+  assert.equal(layer.children[0], firstFlake);
+  count.handlers.change();
+
+  const reloaded = fixture(f.data);
+  const restored = reloaded.elements.get('umHolidaySnowLayer');
+  assert.equal(restored.children.length, 32);
+  assert.equal(restored.style['--um-snow-size'], '21px');
+
+  count.value = '8';
+  count.handlers.input();
+  assert.equal(layer.children.length, 8);
+  assert.equal(layer.children[0], firstFlake);
+});
+
+test('invalid saved slider values fall back to defaults', () => {
+  const f = fixture([['updateMonitorHolidaySnowSize', 'NaN'], ['updateMonitorHolidaySnowCount', '200']]);
+  assert.equal(f.elements.get('holidaySnowSize').value, '13');
+  assert.equal(f.elements.get('holidaySnowCount').value, '24');
 });

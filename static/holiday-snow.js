@@ -1,4 +1,4 @@
-/* Update Monitor 0.3.433-beta.11 — optional, GPU-friendly holiday snowfall.
+/* Update Monitor 0.3.433-beta.12 — optional, GPU-friendly holiday snowfall.
  * Purely visual; no Docker, scan, network, or backend operations.
  * Preference is local to this browser and disabled by default.
  */
@@ -9,36 +9,45 @@
 
   var KEY = 'updateMonitorHolidaySnowEnabled';
   var LANG_KEY = 'updateMonitorLanguage';
+  var sliders = [
+    {id: 'holidaySnowSize', key: 'updateMonitorHolidaySnowSize', min: 6, max: 28, initial: 13, unit: ' px'},
+    {id: 'holidaySnowCount', key: 'updateMonitorHolidaySnowCount', min: 6, max: 48, initial: 24, unit: ''}
+  ];
   var layer = null;
   var motionQuery = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null;
   var translations = {
     de: {
+      sliders: ['Flockengröße', 'Flockenanzahl'],
       title: '❄ Weihnachtlicher Schneefall',
       help: 'Schneeflocken über dem Bildschirm anzeigen. Standardmäßig aus; nur für diesen Browser.',
       on: 'Schneefall einschalten',
       off: 'Schneefall ausschalten'
     },
     en: {
+      sliders: ['Flake size', 'Number of flakes'],
       title: '❄ Holiday snowfall',
       help: 'Show snowflakes across the screen. Off by default; saved in this browser only.',
       on: 'Turn snowfall on',
       off: 'Turn snowfall off'
     },
     fr: {
+      sliders: ['Taille des flocons', 'Nombre de flocons'],
       title: '❄ Neige de Noël',
       help: 'Afficher des flocons sur l’écran. Désactivé par défaut ; réglage local à ce navigateur.',
       on: 'Activer la neige',
       off: 'Désactiver la neige'
     },
     pt: {
+      sliders: ['Tamanho dos flocos', 'Número de flocos'],
       title: '❄ Neve de Natal',
       help: 'Mostrar flocos de neve no ecrã. Desativado por predefinição; apenas neste navegador.',
       on: 'Ativar a neve',
       off: 'Desativar a neve'
     },
     es: {
+      sliders: ['Tamaño de los copos', 'Número de copos'],
       title: '❄ Nieve navideña',
       help: 'Mostrar copos de nieve en la pantalla. Desactivado por defecto; solo en este navegador.',
       on: 'Activar la nieve',
@@ -65,6 +74,20 @@
     catch (_error) { return false; }
   }
 
+  function sliderValue(slider) {
+    try {
+      var stored = localStorage.getItem(slider.key);
+      var value = Number(stored);
+      if (stored && Number.isInteger(value) && value >= slider.min && value <= slider.max) return value;
+    } catch (_error) {}
+    return slider.initial;
+  }
+
+  function showSliderValue(slider, value) {
+    document.getElementById(slider.id).value = String(value);
+    document.getElementById(slider.id + 'Value').textContent = value + slider.unit;
+  }
+
   function isMotionReduced() {
     return Boolean(motionQuery && motionQuery.matches);
   }
@@ -87,7 +110,9 @@
       '#umHolidaySnowLayer{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;pointer-events:none;user-select:none;z-index:9999;contain:layout style paint;}',
       '#umHolidaySnowLayer .um-holiday-flake{position:absolute;top:0;display:block;line-height:1;color:#eaf6ff;text-shadow:0 0 7px rgba(173,218,255,.32);animation:um-holiday-fall var(--um-snow-duration) linear infinite;animation-delay:var(--um-snow-delay);will-change:transform;}',
       '@keyframes um-holiday-fall{from{transform:translate3d(0,-14vh,0) rotate(0deg);}to{transform:translate3d(var(--um-snow-drift),115vh,0) rotate(235deg);}}',
-      '@media(max-width:700px){#umHolidaySnowLayer .um-holiday-flake:nth-child(n+15){display:none;}}',
+      '#holidaySnowSetting .um-snow-slider{grid-column:1 / -1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;font-size:12px;}',
+      '#holidaySnowSetting .um-snow-slider input[type=range]{grid-column:1 / -1;width:100%;margin:0;accent-color:#70b9d8;cursor:pointer;}',
+      '#holidaySnowSetting .um-snow-slider output{font-variant-numeric:tabular-nums;}',
       '@media(prefers-reduced-motion:reduce){#umHolidaySnowLayer{display:none!important;}}'
     ].join('');
     document.head.appendChild(style);
@@ -101,32 +126,37 @@
   }
 
   function makeSnow() {
-    if (layer || !isEnabled() || document.hidden || isMotionReduced()) return;
+    if (layer) return;
     layer = document.createElement('div');
     layer.id = 'umHolidaySnowLayer';
     layer.setAttribute('aria-hidden', 'true');
     layer.setAttribute('role', 'presentation');
 
-    var fragment = document.createDocumentFragment();
-    for (var i = 0; i < 24; i++) {
+    document.body.appendChild(layer);
+  }
+
+  function adjustSnow(size, count) {
+    if (!layer) return;
+    layer.style.setProperty('--um-snow-size', size + 'px');
+    while (layer.children.length > count) layer.removeChild(layer.children[layer.children.length - 1]);
+    for (var i = layer.children.length; i < count; i++) {
       var flake = document.createElement('span');
       flake.className = 'um-holiday-flake';
       flake.textContent = (i % 3 === 0) ? '❅' : '❄';
       flake.style.left = (Math.random() * 98).toFixed(1) + '%';
-      flake.style.fontSize = (8 + Math.random() * 10).toFixed(1) + 'px';
+      flake.style.fontSize = 'calc(var(--um-snow-size) + ' + (Math.random() * 10 - 5).toFixed(1) + 'px)';
       flake.style.opacity = (0.25 + Math.random() * 0.38).toFixed(2);
       flake.style.setProperty('--um-snow-duration', (13 + Math.random() * 12).toFixed(1) + 's');
       flake.style.setProperty('--um-snow-delay', (-Math.random() * 25).toFixed(1) + 's');
       flake.style.setProperty('--um-snow-drift', (Math.random() * 120 - 60).toFixed(0) + 'px');
-      fragment.appendChild(flake);
+      layer.appendChild(flake);
     }
-    layer.appendChild(fragment);
-    document.body.appendChild(layer);
   }
 
   function syncVisual() {
     if (isEnabled() && !document.hidden && !isMotionReduced()) {
       makeSnow();
+      adjustSnow(sliderValue(sliders[0]), sliderValue(sliders[1]));
     } else {
       removeSnow();
     }
@@ -140,6 +170,10 @@
     var copy = translations[locale()];
     label.textContent = copy.title;
     if (hint) hint.textContent = copy.help;
+    sliders.forEach(function (slider, index) {
+      document.getElementById(slider.id + 'Label').textContent = copy.sliders[index];
+      showSliderValue(slider, sliderValue(slider));
+    });
     toggle.checked = isEnabled();
     toggle.setAttribute('aria-label', toggle.checked ? copy.off : copy.on);
   }
@@ -165,8 +199,25 @@
       '<input type="checkbox" id="holidaySnowToggle" aria-describedby="holidaySnowHint">' +
       '<span class="um-holiday-track" aria-hidden="true"></span>' +
       '</div>' +
-      '<div class="um-holiday-hint" id="holidaySnowHint"></div>';
+      '<div class="um-holiday-hint" id="holidaySnowHint"></div>' +
+      sliders.map(function (slider) {
+        return '<div class="um-snow-slider"><label id="' + slider.id + 'Label" for="' + slider.id +
+          '"></label><output id="' + slider.id + 'Value" for="' + slider.id + '"></output>' +
+          '<input type="range" id="' + slider.id + '" min="' + slider.min + '" max="' + slider.max + '"></div>';
+      }).join('');
     anchor.insertAdjacentElement('afterend', setting);
+    sliders.forEach(function (slider) {
+      var input = document.getElementById(slider.id);
+      input.addEventListener('input', function () {
+        showSliderValue(slider, Number(input.value));
+        adjustSnow(Number(document.getElementById(sliders[0].id).value),
+          Number(document.getElementById(sliders[1].id).value));
+      });
+      input.addEventListener('change', function () {
+        try { localStorage.setItem(slider.key, input.value); }
+        catch (_error) {}
+      });
+    });
     var toggle = document.getElementById('holidaySnowToggle');
     toggle.addEventListener('change', function () {
       try { localStorage.setItem(KEY, toggle.checked ? 'true' : 'false'); }
@@ -185,7 +236,8 @@
     if (languageSelect) languageSelect.addEventListener('change', updateTexts);
     document.addEventListener('visibilitychange', syncVisual, {passive: true});
     window.addEventListener('storage', function (event) {
-      if (event.key === KEY || event.key === LANG_KEY) {
+      if (event.key === KEY || event.key === LANG_KEY || event.key === null ||
+          sliders.some(function (slider) { return slider.key === event.key; })) {
         updateTexts();
         syncVisual();
       }
