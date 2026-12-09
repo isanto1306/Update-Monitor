@@ -1,89 +1,183 @@
 (function () {
   'use strict';
 
-  const originalUrl = '/holiday-scene-original.webp';
-  const skyUrl = '/holiday-scene-sky.webp';
-
-  function loadImage(url) {
-    const image = new Image();
-    image.src = url;
-    return image.decode().then(() => image);
-  }
-
-  function drawTeam(canvas, original) {
-    // Sample the supplied photograph itself so the sled and poses stay intact.
-    const left = 54;
-    const top = 88;
-    canvas.width = 658;
-    canvas.height = 190;
-    const ctx = canvas.getContext('2d', {willReadFrequently: true});
-    ctx.drawImage(original, left, top, canvas.width, canvas.height,
-      0, 0, canvas.width, canvas.height);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const santaTrim = new Path2D(
-      'M595 104 L612 105 L625 98 L633 94 L648 95 L655 104 ' +
-      'L650 114 L642 123 L635 137 L627 154 L617 158 L614 151 ' +
-      'L624 129 L613 127 L603 119 L594 119 Z'
-    );
-    for (let y = 0; y < canvas.height; y++) {
-      for (let x = 0; x < canvas.width; x++) {
-        const offset = (y * canvas.width + x) * 4;
-        const [red, green, blue] = pixels.data.subarray(offset, offset + 3);
-        const luminance = .21 * red + .72 * green + .07 * blue;
-        const trim = x + left > 590 && y + top < 160 &&
-          ctx.isPointInPath(santaTrim, x + left, y + top);
-        // Keep the pale beard and fur trim, along with warm fabric and dark outlines.
-        const alpha = trim ? 1 : Math.max(0, Math.min(1,
-          Math.max((164 - luminance) / 35, (red - blue - 21) / 24)));
-        pixels.data[offset + 3] = Math.round(alpha * 255);
-      }
-    }
-    ctx.putImageData(pixels, 0, 0);
-  }
-
   window.createHolidaySanta = function () {
     const element = document.createElement('div');
-    element.style.display = 'contents';
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const width = 660;
+    const height = 172;
+    const crossingTime = 20000;
+    const pauseTime = 2300;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * pixelRatio;
+    canvas.height = height * pixelRatio;
+    ctx.scale(pixelRatio, pixelRatio);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     element.setAttribute('aria-hidden', 'true');
-    const style = document.createElement('style');
-    style.textContent = `
-      body.um-holiday-scene { isolation:isolate; }
-      .um-holiday-scenery { position:fixed; inset:0; z-index:-1; pointer-events:none;
-        background:center / 100% 100% no-repeat url(${skyUrl}); }
-      .um-holiday-scenery::after { content:''; position:absolute; inset:0;
-        background:center / 100% 100% no-repeat url(${originalUrl});
-        mask-image:linear-gradient(to bottom,#000 13%,transparent 18%,transparent 57%,#000 62%); }
-      .um-holiday-team-flight { position:fixed; inset:0; overflow:hidden; z-index:9998;
-        pointer-events:none; }
-      .um-holiday-team { position:absolute; left:100%; top:13%; height:auto;
-        width:clamp(210px,55vw,658px);
-        animation:um-holiday-team-cross 26s linear infinite; }
-      @keyframes um-holiday-team-cross {
-        0% { transform:translate3d(0,9vh,0); }
-        25% { transform:translate3d(calc((-100vw - 100%) * .25),3vh,0); }
-        50% { transform:translate3d(calc((-100vw - 100%) * .5),16vh,0); }
-        75% { transform:translate3d(calc((-100vw - 100%) * .75),25vh,0); }
-        100% { transform:translate3d(calc(-100vw - 100%),14vh,0); }
+    element.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9998';
+    canvas.style.cssText = 'position:absolute;left:0;top:0;width:clamp(240px,58vw,660px);height:auto;visibility:hidden';
+    element.appendChild(canvas);
+
+    const dark = '#251713';
+    const gold = '#e9b46b';
+    const red = '#a42135';
+    const white = '#fff2dd';
+    const brown = '#925630';
+    const paint = (path, fill, stroke = dark, lineWidth = 1.8) => {
+      const shape = new Path2D(path);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill(shape);
       }
-    `;
-    const scenery = document.createElement('div');
-    scenery.className = 'um-holiday-scenery';
-    const flight = document.createElement('div');
-    flight.className = 'um-holiday-team-flight';
-    const team = document.createElement('canvas');
-    team.className = 'um-holiday-team';
-    Promise.all([loadImage(originalUrl), loadImage(skyUrl)]).then(([original]) => {
-      if (!element.isConnected) return;
-      drawTeam(team, original);
-      flight.appendChild(team);
-      element.append(style, scenery, flight);
-      document.body.classList.add('um-holiday-scene');
-    }).catch(() => { /* Keep the dashboard visible if an image cannot load. */ });
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke(shape);
+      }
+    };
+    function ellipse(x, y, rx, ry, fill, stroke = null) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    function leg(x, y, phase, behind, hind) {
+      const reach = Math.sin(phase);
+      const lift = Math.max(0, Math.cos(phase));
+      const kneeX = x + reach * 9 + (hind ? 5 : -2);
+      const kneeY = y + 15 - lift * 6;
+      const hoofX = x + reach * 19;
+      const hoofY = y + 31 - lift * 17;
+      const points = 'M' + x + ' ' + y + ' L' + kneeX + ' ' + kneeY + ' L' + hoofX + ' ' + hoofY;
+      paint(points, null, dark, 6);
+      paint(points, null, behind ? '#58331f' : brown, 3.8);
+      paint('M' + (hoofX - 3) + ' ' + hoofY + ' h5', null, dark, 3.5);
+    }
+
+    function reindeer(x, y, phase) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(phase) * .045);
+      leg(26, 6, phase + 1.45, true, false);
+      leg(66, 6, phase + 3.8, true, true);
+      paint('M69 0 Q81 -9 83 -5 Q81 2 72 6', '#754025');
+      paint('M19 -8 Q30 -13 45 -9 Q59 -13 72 -8 Q79 -3 73 7 Q64 14 49 11 Q37 16 21 9 Q14 4 19 -8Z', brown);
+      paint('M21 7 Q17 1 16 -10 L9 -21 L12 -30 Q20 -25 24 -13 L32 -4 Q31 4 21 7Z', '#a7653b');
+      paint('M8 -24 Q5 -26 0 -25 L-9 -21 Q-11 -18 -6 -16 L4 -16 Q11 -16 15 -23 L13 -29Z', brown);
+      paint('M7 -28 Q0 -33 1 -37 Q8 -37 12 -30 M11 -27 Q17 -34 22 -32 Q22 -27 13 -25', '#a7653b');
+      paint('M7 -30 Q3 -39 7 -47 Q10 -50 9 -55 M6 -44 Q0 -46 1 -52 M13 -31 Q18 -40 16 -48 M16 -41 Q22 -45 22 -50', null, '#664832', 2);
+      ellipse(1, -22, 1.6, 1.6, dark);
+      ellipse(-8, -20, 2.4, 1.8, dark);
+      paint('M20 -14 L13 -4 M54 -9 Q49 1 54 11', null, '#6d1826', 5);
+      ellipse(52, 4, 2, 2, gold);
+      ellipse(19, -8, 2, 2, gold);
+      leg(25, 7, phase, false, false);
+      leg(67, 7, phase + 2.5, false, true);
+      ctx.restore();
+    }
+
+    function sleigh(x, y, phase, wave) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(phase) * .035);
+      paint('M21 22 L25 40 M58 29 L57 42 M107 23 L108 38', null, dark, 4.5);
+      paint('M124 37 L15 43 C-13 45 -11 27 3 21 C13 17 20 24 13 30', null, dark, 5);
+      paint('M124 37 L15 43', null, gold, 1.5);
+
+      ctx.save();
+      ctx.translate(94, -21);
+      ctx.rotate(Math.sin(phase + .5) * .08);
+      paint('M-16 13 Q-28 -3 -20 -17 Q-13 -26 -4 -21 L1 -23 L4 -29 L11 -26 L7 -21 Q18 -19 20 -10 Q24 4 18 15Z', '#922835');
+      paint('M-4 -21 Q4 -19 11 -23 M-12 -13 Q-20 -8 -15 2', null, '#d35956', 2);
+      ctx.restore();
+
+      paint('M33 12 Q39 -6 51 -17 L63 -19 Q75 -12 77 5 L74 15Z', '#bf2939');
+      paint('M47 -12 L61 10', null, white, 3.5);
+      ellipse(53, -28, 9.5, 11, '#eab495', dark);
+      paint('M46 -28 Q48 -24 51 -25 Q59 -27 62 -22 Q62 -13 55 -9 Q50 -12 48 -15 Q41 -16 42 -23Z', white);
+      paint('M44 -32 Q43 -42 50 -46 Q60 -46 65 -36 L61 -32Z', red);
+      paint('M43 -32 Q53 -37 63 -34 L63 -31 Q51 -31 45 -28Z', white);
+      ellipse(64, -36, 3.1, 3.1, white, dark);
+      ellipse(47, -28, 1, 1, dark);
+
+      ctx.save();
+      ctx.translate(48, -12);
+      ctx.rotate(wave);
+      paint('M0 0 Q-8 1 -14 -7 L-20 -13', null, dark, 9.5);
+      paint('M0 0 Q-8 1 -14 -7 L-20 -13', null, '#bd283a', 7);
+      ellipse(-20, -14, 4.2, 4.2, white, dark);
+      ellipse(-22.5, -17, 1.8, 2.7, white);
+      ctx.restore();
+
+      const body = 'M0 1 Q10 -7 17 7 Q23 19 39 15 Q57 12 70 1 Q88 -13 120 -12 Q127 13 113 23 Q95 34 29 28 Q15 27 12 17 Q7 9 2 9 Q-5 10 0 15 Q-8 15 -8 8 Q-8 3 0 1Z';
+      paint(body, red);
+      paint('M-4 5 Q9 -4 17 10 Q22 22 41 17 Q57 15 71 3 Q89 -12 120 -10', null, gold, 2.4);
+      paint('M32 24 Q76 29 108 18', null, '#e0675a', 2);
+      for (let n = 0; n < 7; n++) ellipse(75 + n * 6, 5 - n * 1.45, 1.5, 1.7, gold);
+      ctx.restore();
+    }
+
+    let start;
+    let lastDraw = -Infinity;
+    let frame;
+    let pause;
+    function animate(now) {
+      if (start === undefined) start = now;
+      const elapsed = now - start;
+      if (elapsed >= crossingTime) {
+        canvas.style.visibility = 'hidden';
+        start = undefined;
+        pause = window.setTimeout(() => { frame = window.requestAnimationFrame(animate); }, pauseTime);
+        return;
+      }
+      if (now - lastDraw >= 32) {
+        lastDraw = now;
+        const progress = elapsed / crossingTime;
+        const phase = elapsed * .008;
+        const flightWidth = canvas.offsetWidth;
+        const x = window.innerWidth - (window.innerWidth + flightWidth) * progress;
+        const y = window.innerHeight * (.22 + .1 * Math.sin(progress * Math.PI * 2));
+        canvas.style.visibility = 'visible';
+        canvas.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+        ctx.clearRect(0, 0, width, height);
+
+        const deer = Array.from({length: 4}, (_, i) => ({
+          x: 25 + i * 110, y: 101 - i * 2.5 + Math.sin(phase + i * .8) * 4
+        }));
+        const sledY = 95 + Math.sin(phase * .52) * 4;
+        for (let i = 0; i < deer.length; i++) {
+          const from = deer[i];
+          const target = deer[i + 1];
+          const endX = target ? target.x + 15 : 510;
+          const endY = target ? target.y - 7 : sledY + 9;
+          paint('M' + (from.x + 55) + ' ' + from.y +
+            ' Q' + (endX - 17) + ' ' + (endY + 7 + Math.sin(phase + i) * 2) +
+            ' ' + endX + ' ' + endY, null, '#81534a', 1.5);
+        }
+        deer.forEach(({x, y}, i) => reindeer(x, y, phase + i * .8));
+        const wave = progress > .41 && progress < .56
+          ? .6 + Math.sin((progress - .41) / .15 * Math.PI * 6) * .35 : -.27;
+        sleigh(510, sledY, phase, wave);
+      }
+      frame = window.requestAnimationFrame(animate);
+    }
+    frame = window.requestAnimationFrame(animate);
     return {
       element,
       stop() {
+        window.cancelAnimationFrame(frame);
+        window.clearTimeout(pause);
         element.remove();
-        document.body.classList.remove('um-holiday-scene');
       }
     };
   };
