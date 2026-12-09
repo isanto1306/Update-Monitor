@@ -1,4 +1,4 @@
-/* Update Monitor 0.3.433-beta.2 — optional, GPU-friendly holiday snowfall.
+/* Update Monitor 0.3.433-beta.3 — optional, GPU-friendly holiday snowfall.
  * Purely visual; no Docker, scan, network, or backend operations.
  * Preference is local to this browser and disabled by default.
  */
@@ -77,12 +77,12 @@
       '#holidaySnowSetting.um-holiday-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;}',
       '#holidaySnowSetting .um-holiday-label{grid-column:1;grid-row:1;min-width:0;font:inherit;color:var(--text,#d7e0e8);}',
       '#holidaySnowSetting .um-holiday-hint{grid-column:1 / -1;font-size:12px;line-height:1.45;color:var(--muted,#718091);}',
-      '#holidaySnowSetting .um-holiday-toggle-wrap{grid-column:2;grid-row:1;position:relative;width:43px;height:25px;display:inline-flex;align-items:center;flex-shrink:0;}',
+      '#holidaySnowSetting .um-holiday-toggle-wrap{grid-column:2;grid-row:1;position:relative;width:36px;height:21px;display:inline-flex;align-items:center;flex-shrink:0;}',
       '#holidaySnowToggle{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;z-index:2;cursor:pointer;}',
-      '#holidaySnowSetting .um-holiday-track{display:block;width:43px;height:25px;border:1px solid rgba(126,149,173,.60);border-radius:999px;background:rgba(57,73,91,.85);position:relative;transition:background .16s ease,border-color .16s ease;pointer-events:none;}',
-      '#holidaySnowSetting .um-holiday-track::before{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);transition:transform .16s ease;}',
+      '#holidaySnowSetting .um-holiday-track{display:block;width:36px;height:21px;border:1px solid rgba(126,149,173,.60);border-radius:999px;background:rgba(57,73,91,.85);position:relative;transition:background .16s ease,border-color .16s ease;pointer-events:none;}',
+      '#holidaySnowSetting .um-holiday-track::before{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);transition:transform .16s ease;}',
       '#holidaySnowToggle:checked + .um-holiday-track{background:#356e8f;border-color:#70b9d8;}',
-      '#holidaySnowToggle:checked + .um-holiday-track::before{transform:translateX(18px);}',
+      '#holidaySnowToggle:checked + .um-holiday-track::before{transform:translateX(15px);}',
       '#holidaySnowToggle:focus-visible + .um-holiday-track{outline:2px solid #8cc9ff;outline-offset:3px;}',
       '#umHolidaySnowLayer{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;pointer-events:none;user-select:none;z-index:9999;contain:layout style paint;}',
       '#umHolidaySnowLayer .um-holiday-flake{position:absolute;top:0;display:block;line-height:1;color:#eaf6ff;text-shadow:0 0 7px rgba(173,218,255,.32);animation:um-holiday-fall var(--um-snow-duration) linear infinite;animation-delay:var(--um-snow-delay);will-change:transform;}',
