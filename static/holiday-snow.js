@@ -47,10 +47,15 @@
   };
 
   function locale() {
+    var selector = document.getElementById('languageSelect');
+    var selected = selector && selector.value;
+    var active = '';
+    try {
+      if (typeof window.getUiLocale === 'function') active = window.getUiLocale();
+    } catch (_error) {}
     var value = String(
-      document.documentElement.lang ||
-      localStorage.getItem(LANG_KEY) ||
-      'de'
+      selected || active || localStorage.getItem(LANG_KEY) ||
+      document.documentElement.lang || 'de'
     ).toLowerCase().split('-')[0];
     return translations[value] ? value : 'de';
   }
