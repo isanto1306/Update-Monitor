@@ -1,4 +1,4 @@
-/* Update Monitor 0.3.433-beta.13 — optional, GPU-friendly holiday snowfall.
+/* Update Monitor 0.3.433-beta.14 — optional, GPU-friendly holiday snowfall.
  * Purely visual; no Docker, scan, network, or backend operations.
  * Preference is local to this browser and disabled by default.
  */
@@ -84,7 +84,9 @@
   }
 
   function showSliderValue(slider, value) {
-    document.getElementById(slider.id).value = String(value);
+    var input = document.getElementById(slider.id);
+    input.value = String(value);
+    input.style.setProperty('--um-snow-range-fill', ((value - slider.min) / (slider.max - slider.min) * 100) + '%');
     document.getElementById(slider.id + 'Value').textContent = value + slider.unit;
   }
 
@@ -97,14 +99,14 @@
     var style = document.createElement('style');
     style.id = 'um-holiday-snow-style';
     style.textContent = [
-      '#holidaySnowSetting.um-holiday-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;}',
+      '#holidaySnowSetting.um-holiday-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;--um-snow-knob-size:15px;}',
       '#holidaySnowSetting[hidden]{display:none;}',
       '#holidaySnowSetting .um-holiday-label{grid-column:1;grid-row:1;min-width:0;font:inherit;color:var(--text,#d7e0e8);}',
       '#holidaySnowSetting .um-holiday-hint{grid-column:1 / -1;font-size:12px;line-height:1.45;color:var(--muted,#718091);}',
       '#holidaySnowSetting .um-holiday-toggle-wrap{grid-column:2;grid-row:1;position:relative;width:36px;height:21px;display:inline-flex;align-items:center;flex-shrink:0;}',
       '#holidaySnowToggle{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;z-index:2;cursor:pointer;}',
       '#holidaySnowSetting .um-holiday-track{display:block;width:36px;height:21px;border:1px solid rgba(126,149,173,.60);border-radius:999px;background:rgba(57,73,91,.85);position:relative;transition:background .16s ease,border-color .16s ease;pointer-events:none;}',
-      '#holidaySnowSetting .um-holiday-track::before{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);transition:transform .16s ease;}',
+      '#holidaySnowSetting .um-holiday-track::before{content:"";position:absolute;left:2px;top:2px;width:var(--um-snow-knob-size);height:var(--um-snow-knob-size);border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);transition:transform .16s ease;}',
       '#holidaySnowToggle:checked + .um-holiday-track{background:#356e8f;border-color:#70b9d8;}',
       '#holidaySnowToggle:checked + .um-holiday-track::before{transform:translateX(15px);}',
       '#holidaySnowToggle:focus-visible + .um-holiday-track{outline:2px solid #8cc9ff;outline-offset:3px;}',
@@ -112,7 +114,12 @@
       '#umHolidaySnowLayer .um-holiday-flake{position:absolute;top:0;display:block;line-height:1;color:#eaf6ff;text-shadow:0 0 7px rgba(173,218,255,.32);animation:um-holiday-fall var(--um-snow-duration) linear infinite;animation-delay:var(--um-snow-delay);will-change:transform;}',
       '@keyframes um-holiday-fall{from{transform:translate3d(0,-14vh,0) rotate(0deg);}to{transform:translate3d(var(--um-snow-drift),115vh,0) rotate(235deg);}}',
       '#holidaySnowSetting .um-snow-slider{grid-column:1 / -1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;font-size:12px;}',
-      '#holidaySnowSetting .um-snow-slider input[type=range]{grid-column:1 / -1;width:100%;margin:0;accent-color:#70b9d8;cursor:pointer;}',
+      '#holidaySnowSetting .um-snow-slider input[type=range]{grid-column:1 / -1;width:100%;height:21px;margin:0;padding:0;border:0;appearance:none;background:transparent;cursor:pointer;--um-snow-range-track:linear-gradient(to right,#70b9d8 var(--um-snow-range-fill,0%),#39495b var(--um-snow-range-fill,0%));}',
+      '#holidaySnowSetting .um-snow-slider input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:999px;background:var(--um-snow-range-track);}',
+      '#holidaySnowSetting .um-snow-slider input[type=range]::-moz-range-track{height:5px;border-radius:999px;background:var(--um-snow-range-track);}',
+      '#holidaySnowSetting .um-snow-slider input[type=range]::-webkit-slider-thumb{appearance:none;box-sizing:border-box;width:var(--um-snow-knob-size);height:var(--um-snow-knob-size);margin-top:-5px;border:0;border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);}',
+      '#holidaySnowSetting .um-snow-slider input[type=range]::-moz-range-thumb{box-sizing:border-box;width:var(--um-snow-knob-size);height:var(--um-snow-knob-size);border:0;border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);}',
+      '#holidaySnowSetting .um-snow-slider input[type=range]:focus-visible{outline:2px solid #8cc9ff;outline-offset:2px;border-radius:4px;}',
       '#holidaySnowSetting .um-snow-slider output{font-variant-numeric:tabular-nums;}',
       '@media(prefers-reduced-motion:reduce){#umHolidaySnowLayer{display:none!important;}}'
     ].join('');
