@@ -1,4 +1,4 @@
-/* Update Monitor 0.3.433-beta.14 — optional, GPU-friendly holiday snowfall.
+/* Update Monitor 0.3.433 — optional, GPU-friendly holiday snowfall.
  * Purely visual; no Docker, scan, network, or backend operations.
  * Preference is local to this browser and disabled by default.
  */

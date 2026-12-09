@@ -88,9 +88,9 @@ The repository contains no user-specific `.env`, cache data, backup data, NAS ho
 
 ## Version
 
-Current release: **v0.3.433-beta.2**
+Current release: **v0.3.433**
 
-Beta.2 adds optional Christmas snowflakes, controlled in Settings (off by default and stored locally in the browser). The animation pauses in background tabs and respects reduced-motion preferences. Performance improvements from beta.1 remain intact.
+v0.3.433 reduces repeated ZimaOS Compose metadata requests and adds optional snowfall from December 1 through December 31. The browser remembers the snowfall toggle, flake size, and flake count. The animation pauses in background tabs and respects reduced-motion preferences.
 
 v0.3.431 handles confirmed manual-update completion when a browser request remains pending, so INSTALLATION 100 % no longer remains stuck. Docker update operations and the card layout remain unchanged.\n\nv0.3.430 refreshes cards after automatic Docker updates finish so a completed `INSTALLATION 100 %` is not left on screen until F5. No Docker update execution logic or approved card layout was changed.
 

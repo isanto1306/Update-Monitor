@@ -81,6 +81,13 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/audit_translations.py
 
+      - name: Test discovery performance and seasonal snowfall
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_performance_discovery.py' -v
+          node --test tests/test_holiday_snow.js
+
       - name: Validate frontend bridge syntax
         shell: bash
         run: |
