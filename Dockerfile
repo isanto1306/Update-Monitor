@@ -19,7 +19,7 @@ COPY static/ /app/static/
 # via the established update-channel script, and synchronize the visible version.
 RUN printf '\n' >> /app/static/update-channel.js \
     && cat /app/static/layout-options.js /app/static/backup-overview.js /app/static/holiday-santa.js /app/static/holiday-snow.js >> /app/static/update-channel.js \
-    && python -c 'from pathlib import Path; p=Path("/app/static/index.html"); s=p.read_text(encoding="utf-8").replace("0.3.416", "0.3.433-beta.8").replace("0.3.418", "0.3.433-beta.8").replace("0.3.432", "0.3.433-beta.8"); s=s.replace("/update-channel.js?v=0.3.433-beta.8", "/update-channel.js?v=0.3.433-beta.8-holiday-beta8", 1); p.write_text(s, encoding="utf-8")'
+    && python -c 'from pathlib import Path; p=Path("/app/static/index.html"); s=p.read_text(encoding="utf-8").replace("0.3.416", "0.3.433-beta.9").replace("0.3.418", "0.3.433-beta.9").replace("0.3.432", "0.3.433-beta.9"); s=s.replace("/update-channel.js?v=0.3.433-beta.9", "/update-channel.js?v=0.3.433-beta.9-holiday-beta9", 1); p.write_text(s, encoding="utf-8")'
 RUN python -m py_compile /app/main.py /app/backup_overview.py
 RUN mkdir -p /app/cache /app/backups
 

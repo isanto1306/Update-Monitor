@@ -51,17 +51,34 @@
       }
     }
 
+    function joint([x, y], length, angle) {
+      return [x + Math.sin(angle) * length, y + Math.cos(angle) * length];
+    }
+
     function leg(x, y, phase, behind, hind) {
-      const reach = Math.sin(phase);
-      const lift = Math.max(0, Math.cos(phase));
-      const kneeX = x + reach * 9 + (hind ? 5 : -2);
-      const kneeY = y + 15 - lift * 6;
-      const hoofX = x + reach * 19;
-      const hoofY = y + 31 - lift * 17;
-      const points = 'M' + x + ' ' + y + ' L' + kneeX + ' ' + kneeY + ' L' + hoofX + ' ' + hoofY;
-      paint(points, null, dark, 6);
-      paint(points, null, behind ? '#58331f' : brown, 3.8);
-      paint('M' + (hoofX - 3) + ' ' + hoofY + ' h5', null, dark, 3.5);
+      const swing = Math.sin(phase);
+      const tuck = Math.max(0, Math.cos(phase));
+      const root = [x, y];
+      const upperAngle = (hind ? -.47 : -.08) + swing * .62;
+      const knee = joint(root, hind ? 11 : 13, upperAngle);
+      const ankleAngle = hind ? .54 + swing * .38 + tuck * .86 : upperAngle + .06 + tuck * .85;
+      const ankle = joint(knee, hind ? 13 : 10, ankleAngle);
+      const hoofAngle = hind ? -.14 + swing * .7 - tuck * .95 : ankleAngle + tuck * .69;
+      const hoof = joint(ankle, 9, hoofAngle);
+      const color = behind ? '#58331f' : brown;
+
+      // Broad upper leg, a visible bend at each joint, and a narrow lower leg.
+      paint('M' + root + ' L' + knee, null, dark, hind ? 9 : 7.5);
+      paint('M' + root + ' L' + knee, null, color, hind ? 7 : 5.5);
+      paint('M' + knee + ' L' + ankle, null, dark, 6);
+      paint('M' + knee + ' L' + ankle, null, color, 4);
+      paint('M' + ankle + ' L' + hoof, null, dark, 4.2);
+      paint('M' + ankle + ' L' + hoof, null, color, 2.4);
+      ctx.save();
+      ctx.translate(...hoof);
+      ctx.rotate(-hoofAngle * .56);
+      paint('M-3.7 -2.2 L1 -2.7 L2.1 1.8 L-4 2.1Z', dark, null);
+      ctx.restore();
     }
 
     function reindeer(x, y, phase) {
@@ -110,13 +127,20 @@
       ellipse(64, -36, 3.1, 3.1, white, dark);
       ellipse(47, -28, 1, 1, dark);
 
+      const shoulder = [48, -12];
+      const elbow = [37 - wave * 2, -8 - wave * 2];
+      const wrist = [elbow[0] - 9 + wave * 3, elbow[1] - wave * 13];
+      paint('M' + shoulder + ' Q43 -11 ' + elbow, null, dark, 10);
+      paint('M' + shoulder + ' Q43 -11 ' + elbow, null, '#bd283a', 8);
+      paint('M' + elbow + ' L' + wrist, null, dark, 9);
+      paint('M' + elbow + ' L' + wrist, null, '#bd283a', 7);
       ctx.save();
-      ctx.translate(48, -12);
-      ctx.rotate(wave);
-      paint('M0 0 Q-8 1 -14 -7 L-20 -13', null, dark, 9.5);
-      paint('M0 0 Q-8 1 -14 -7 L-20 -13', null, '#bd283a', 7);
-      ellipse(-20, -14, 4.2, 4.2, white, dark);
-      ellipse(-22.5, -17, 1.8, 2.7, white);
+      ctx.translate(...wrist);
+      ctx.rotate(-.8 + wave * .6);
+      paint('M-3.7 2 L3.7 2 L3.7 -.6 L-3.7 -.6Z', white);
+      paint('M-2.6 -.5 Q-4.9 -2.8 -4.4 -4.1 Q-3.8 -5.3 -2.4 -3.4 ' +
+        'L-2.2 -7 Q-1.6 -8.3 -.5 -7.3 Q.4 -9.1 1.5 -7.7 ' +
+        'Q2.7 -8.1 3.2 -6.5 L3.1 -3.1 Q3.2 -.8 2.5 -.4Z', white, dark, 1.15);
       ctx.restore();
 
       const body = 'M0 1 Q10 -7 17 7 Q23 19 39 15 Q57 12 70 1 Q88 -13 120 -12 Q127 13 113 23 Q95 34 29 28 Q15 27 12 17 Q7 9 2 9 Q-5 10 0 15 Q-8 15 -8 8 Q-8 3 0 1Z';
@@ -165,8 +189,9 @@
             ' ' + endX + ' ' + endY, null, '#81534a', 1.5);
         }
         deer.forEach(({x, y}, i) => reindeer(x, y, phase + i * .8));
-        const wave = progress > .41 && progress < .56
-          ? .6 + Math.sin((progress - .41) / .15 * Math.PI * 6) * .35 : -.27;
+        const greeting = Math.max(0, Math.min(1, (progress - .39) / .2));
+        const wave = Math.sin(Math.PI * greeting) *
+          (.86 + .24 * Math.sin(greeting * Math.PI * 8));
         sleigh(510, sledY, phase, wave);
       }
       frame = window.requestAnimationFrame(animate);
