@@ -6,7 +6,11 @@ const vm = require('node:vm');
 const test = require('node:test');
 const source = fs.readFileSync('static/holiday-snow.js', 'utf8');
 
-function fixture(preferences = []) {
+function fixture(preferences = [], initialDate = new Date(2026, 11, 12)) {
+  let now = initialDate;
+  class Clock extends Date {
+    constructor(...args) {super(...(args.length ? args : [now.getTime()]));}
+  }
   const elements = new Map();
   const events = {};
   const data = new Map(preferences);
@@ -66,11 +70,12 @@ function fixture(preferences = []) {
   };
   const window = {
     matchMedia() {return motion;},
+    setTimeout(callback, delay) {events.midnight = callback; events.midnightDelay = delay;},
     addEventListener(name, callback) {events['window:'+name]=callback;}
   };
-  vm.runInNewContext(source, {window,document,localStorage,console}, {filename:'holiday-snow.js'});
+  vm.runInNewContext(source, {window,document,localStorage,console,Date:Clock}, {filename:'holiday-snow.js'});
   events.DOMContentLoaded();
-  return {document,elements,events,motion,localStorage,data};
+  return {document,elements,events,motion,localStorage,data,setDate(date) {now = date;}};
 }
 
 test('off by default and creates no snowfall animation', () => {
@@ -165,4 +170,27 @@ test('invalid saved slider values fall back to defaults', () => {
   const f = fixture([['updateMonitorHolidaySnowSize', 'NaN'], ['updateMonitorHolidaySnowCount', '200']]);
   assert.equal(f.elements.get('holidaySnowSize').value, '13');
   assert.equal(f.elements.get('holidaySnowCount').value, '24');
+});
+
+test('December boundaries enable and hide configured snowfall without reload', () => {
+  const f = fixture([['updateMonitorHolidaySnowEnabled', 'true']], new Date(2026, 10, 30, 23, 59, 59));
+  const setting = f.elements.get('holidaySnowSetting');
+  assert.equal(setting.hidden, true);
+  assert.equal(f.elements.has('umHolidaySnowLayer'), false);
+  assert.equal(f.events.midnightDelay, 1000);
+
+  f.setDate(new Date(2026, 11, 1));
+  f.events.midnight();
+  assert.equal(setting.hidden, false);
+  assert.equal(f.elements.has('umHolidaySnowLayer'), true);
+
+  f.setDate(new Date(2026, 11, 31, 23, 59, 59));
+  f.events['window:focus']();
+  assert.equal(f.elements.has('umHolidaySnowLayer'), true);
+
+  f.setDate(new Date(2027, 0, 1));
+  f.events.midnight();
+  assert.equal(setting.hidden, true);
+  assert.equal(f.elements.has('umHolidaySnowLayer'), false);
+  assert.equal(f.data.get('updateMonitorHolidaySnowEnabled'), 'true');
 });

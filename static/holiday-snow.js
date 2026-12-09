@@ -1,4 +1,4 @@
-/* Update Monitor 0.3.433-beta.12 — optional, GPU-friendly holiday snowfall.
+/* Update Monitor 0.3.433-beta.13 — optional, GPU-friendly holiday snowfall.
  * Purely visual; no Docker, scan, network, or backend operations.
  * Preference is local to this browser and disabled by default.
  */
@@ -98,6 +98,7 @@
     style.id = 'um-holiday-snow-style';
     style.textContent = [
       '#holidaySnowSetting.um-holiday-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;}',
+      '#holidaySnowSetting[hidden]{display:none;}',
       '#holidaySnowSetting .um-holiday-label{grid-column:1;grid-row:1;min-width:0;font:inherit;color:var(--text,#d7e0e8);}',
       '#holidaySnowSetting .um-holiday-hint{grid-column:1 / -1;font-size:12px;line-height:1.45;color:var(--muted,#718091);}',
       '#holidaySnowSetting .um-holiday-toggle-wrap{grid-column:2;grid-row:1;position:relative;width:36px;height:21px;display:inline-flex;align-items:center;flex-shrink:0;}',
@@ -154,7 +155,10 @@
   }
 
   function syncVisual() {
-    if (isEnabled() && !document.hidden && !isMotionReduced()) {
+    var inSeason = new Date().getMonth() === 11;
+    var setting = document.getElementById('holidaySnowSetting');
+    if (setting) setting.hidden = !inSeason;
+    if (inSeason && isEnabled() && !document.hidden && !isMotionReduced()) {
       makeSnow();
       adjustSnow(sliderValue(sliders[0]), sliderValue(sliders[1]));
     } else {
@@ -228,10 +232,21 @@
     updateTexts();
   }
 
+  function scheduleDateCheck() {
+    var now = new Date();
+    var midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    window.setTimeout(function () {
+      syncVisual();
+      scheduleDateCheck();
+    }, midnight - now);
+  }
+
   function init() {
     installStyles();
     installSetting();
     syncVisual();
+    scheduleDateCheck();
+    window.addEventListener('focus', syncVisual);
     var languageSelect = document.getElementById('languageSelect');
     if (languageSelect) languageSelect.addEventListener('change', updateTexts);
     document.addEventListener('visibilitychange', syncVisual, {passive: true});
