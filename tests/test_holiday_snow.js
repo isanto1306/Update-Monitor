@@ -36,7 +36,7 @@ function fixture() {
       remove() {if (this.parentNode) this.parentNode.removeChild(this);},
       insertAdjacentElement(_where, child) {
         elements.set(child.id, child);
-        for (const id of ['holidaySnowLabel','holidaySnowHint','holidaySnowToggle']) {
+        for (const [, id] of child.innerHTML.matchAll(/id="([^"]+)"/g)) {
           elements.set(id, element(id));
         }
       }
@@ -65,6 +65,10 @@ function fixture() {
     setItem(key, value) {data.set(key, String(value));}
   };
   const window = {
+    createHolidaySanta() {
+      const canvas = element('santaCanvas', 'canvas');
+      return {element: canvas, stop() {canvas.remove();}};
+    },
     matchMedia() {return motion;},
     addEventListener(name, callback) {events['window:'+name]=callback;}
   };
@@ -130,4 +134,33 @@ test('holiday switch uses compact dimensions', () => {
   const styles = f.document.getElementById('um-holiday-snow-style');
   assert.ok(styles.textContent.includes('width:36px;height:21px'));
   assert.ok(styles.textContent.includes('translateX(15px)'));
+});
+
+test('Santa is independent of snow, persists and respects reduced motion', () => {
+  const f = fixture();
+  const santa = f.document.getElementById('holidaySantaToggle');
+  assert.equal(santa.checked, false);
+  assert.equal(f.document.getElementById('santaCanvas'), null);
+  santa.checked = true;
+  santa.handlers.change({target: santa});
+  assert.equal(f.data.get('updateMonitorHolidaySantaEnabled'), 'true');
+  assert.ok(f.document.getElementById('santaCanvas'));
+  assert.equal(f.document.getElementById('umHolidaySnowLayer'), null);
+
+  f.document.hidden = true;
+  f.events.visibilitychange();
+  assert.equal(f.document.getElementById('santaCanvas'), null);
+  f.document.hidden = false;
+  f.events.visibilitychange();
+  assert.ok(f.document.getElementById('santaCanvas'));
+  f.motion.matches = true;
+  f.motion.listeners.change();
+  assert.equal(f.document.getElementById('santaCanvas'), null);
+  f.motion.matches = false;
+  f.motion.listeners.change();
+  assert.ok(f.document.getElementById('santaCanvas'));
+
+  santa.checked = false;
+  santa.handlers.change({target: santa});
+  assert.equal(f.document.getElementById('santaCanvas'), null);
 });

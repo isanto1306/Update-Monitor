@@ -1,4 +1,4 @@
-/* Update Monitor 0.3.433-beta.3 — optional, GPU-friendly holiday snowfall.
+/* Update Monitor 0.3.433-beta.4 — optional, GPU-friendly holiday snowfall.
  * Purely visual; no Docker, scan, network, or backend operations.
  * Preference is local to this browser and disabled by default.
  */
@@ -8,6 +8,8 @@
   window.__umHolidaySnowInstalled = true;
 
   var KEY = 'updateMonitorHolidaySnowEnabled';
+  var SANTA_KEY = 'updateMonitorHolidaySantaEnabled';
+  var santa = null;
   var LANG_KEY = 'updateMonitorLanguage';
   var layer = null;
   var motionQuery = window.matchMedia
@@ -46,6 +48,14 @@
     }
   };
 
+  var santaTitles = {
+    de: 'Weihnachtsmann',
+    en: 'Walking Santa',
+    fr: 'Père Noël animé',
+    pt: 'Pai Natal animado',
+    es: 'Papá Noel animado'
+  };
+
   function locale() {
     var selector = document.getElementById('languageSelect');
     var selected = selector && selector.value;
@@ -60,8 +70,8 @@
     return translations[value] ? value : 'de';
   }
 
-  function isEnabled() {
-    try { return localStorage.getItem(KEY) === 'true'; }
+  function isEnabled(key) {
+    try { return localStorage.getItem(key || KEY) === 'true'; }
     catch (_error) { return false; }
   }
 
@@ -74,16 +84,16 @@
     var style = document.createElement('style');
     style.id = 'um-holiday-snow-style';
     style.textContent = [
-      '#holidaySnowSetting.um-holiday-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;}',
-      '#holidaySnowSetting .um-holiday-label{grid-column:1;grid-row:1;min-width:0;font:inherit;color:var(--text,#d7e0e8);}',
-      '#holidaySnowSetting .um-holiday-hint{grid-column:1 / -1;font-size:12px;line-height:1.45;color:var(--muted,#718091);}',
-      '#holidaySnowSetting .um-holiday-toggle-wrap{grid-column:2;grid-row:1;position:relative;width:36px;height:21px;display:inline-flex;align-items:center;flex-shrink:0;}',
-      '#holidaySnowToggle{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;z-index:2;cursor:pointer;}',
-      '#holidaySnowSetting .um-holiday-track{display:block;width:36px;height:21px;border:1px solid rgba(126,149,173,.60);border-radius:999px;background:rgba(57,73,91,.85);position:relative;transition:background .16s ease,border-color .16s ease;pointer-events:none;}',
-      '#holidaySnowSetting .um-holiday-track::before{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);transition:transform .16s ease;}',
-      '#holidaySnowToggle:checked + .um-holiday-track{background:#356e8f;border-color:#70b9d8;}',
-      '#holidaySnowToggle:checked + .um-holiday-track::before{transform:translateX(15px);}',
-      '#holidaySnowToggle:focus-visible + .um-holiday-track{outline:2px solid #8cc9ff;outline-offset:3px;}',
+      '.um-holiday-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;}',
+      '.um-holiday-setting .um-holiday-label{grid-column:1;grid-row:1;min-width:0;font:inherit;color:var(--text,#d7e0e8);}',
+      '.um-holiday-setting .um-holiday-hint{grid-column:1 / -1;font-size:12px;line-height:1.45;color:var(--muted,#718091);}',
+      '.um-holiday-setting .um-holiday-toggle-wrap{grid-column:2;grid-row:1;position:relative;width:36px;height:21px;display:inline-flex;align-items:center;flex-shrink:0;}',
+      '.um-holiday-setting .um-holiday-toggle-wrap input[type=checkbox]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;z-index:2;cursor:pointer;}',
+      '.um-holiday-setting .um-holiday-track{display:block;width:36px;height:21px;border:1px solid rgba(126,149,173,.60);border-radius:999px;background:rgba(57,73,91,.85);position:relative;transition:background .16s ease,border-color .16s ease;pointer-events:none;}',
+      '.um-holiday-setting .um-holiday-track::before{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#eef3f8;box-shadow:0 1px 3px rgba(0,0,0,.24);transition:transform .16s ease;}',
+      '.um-holiday-setting .um-holiday-toggle-wrap input[type=checkbox]:checked + .um-holiday-track{background:#356e8f;border-color:#70b9d8;}',
+      '.um-holiday-setting .um-holiday-toggle-wrap input[type=checkbox]:checked + .um-holiday-track::before{transform:translateX(15px);}',
+      '.um-holiday-setting .um-holiday-toggle-wrap input[type=checkbox]:focus-visible + .um-holiday-track{outline:2px solid #8cc9ff;outline-offset:3px;}',
       '#umHolidaySnowLayer{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;pointer-events:none;user-select:none;z-index:9999;contain:layout style paint;}',
       '#umHolidaySnowLayer .um-holiday-flake{position:absolute;top:0;display:block;line-height:1;color:#eaf6ff;text-shadow:0 0 7px rgba(173,218,255,.32);animation:um-holiday-fall var(--um-snow-duration) linear infinite;animation-delay:var(--um-snow-delay);will-change:transform;}',
       '@keyframes um-holiday-fall{from{transform:translate3d(0,-14vh,0) rotate(0deg);}to{transform:translate3d(var(--um-snow-drift),115vh,0) rotate(235deg);}}',
@@ -132,6 +142,22 @@
     }
   }
 
+  function syncSanta() {
+    var visible = isEnabled(SANTA_KEY) && !document.hidden && !isMotionReduced();
+    if (visible && !santa && window.createHolidaySanta) {
+      santa = window.createHolidaySanta();
+      if (santa) document.body.appendChild(santa.element);
+    } else if (!visible && santa) {
+      santa.stop();
+      santa = null;
+    }
+  }
+
+  function syncEffects() {
+    syncVisual();
+    syncSanta();
+  }
+
   function updateTexts() {
     var label = document.getElementById('holidaySnowLabel');
     var hint = document.getElementById('holidaySnowHint');
@@ -142,6 +168,11 @@
     if (hint) hint.textContent = copy.help;
     toggle.checked = isEnabled();
     toggle.setAttribute('aria-label', toggle.checked ? copy.off : copy.on);
+    var santaToggle = document.getElementById('holidaySantaToggle');
+    if (santaToggle) {
+      document.getElementById('holidaySantaLabel').textContent = santaTitles[locale()];
+      santaToggle.checked = isEnabled(SANTA_KEY);
+    }
   }
 
   function installSetting() {
@@ -174,27 +205,43 @@
       updateTexts();
       syncVisual();
     });
+    if (window.createHolidaySanta) {
+      var santaSetting = document.createElement('div');
+      santaSetting.id = 'holidaySantaSetting';
+      santaSetting.className = 'setting um-holiday-setting';
+      santaSetting.innerHTML =
+        '<label class="um-holiday-label" id="holidaySantaLabel" for="holidaySantaToggle"></label>' +
+        '<div class="um-holiday-toggle-wrap"><input type="checkbox" id="holidaySantaToggle">' +
+        '<span class="um-holiday-track" aria-hidden="true"></span></div>';
+      setting.insertAdjacentElement('afterend', santaSetting);
+      document.getElementById('holidaySantaToggle').addEventListener('change', function (event) {
+        try { localStorage.setItem(SANTA_KEY, String(event.target.checked)); }
+        catch (_error) {}
+        updateTexts();
+        syncSanta();
+      });
+    }
     updateTexts();
   }
 
   function init() {
     installStyles();
     installSetting();
-    syncVisual();
+    syncEffects();
     var languageSelect = document.getElementById('languageSelect');
     if (languageSelect) languageSelect.addEventListener('change', updateTexts);
-    document.addEventListener('visibilitychange', syncVisual, {passive: true});
+    document.addEventListener('visibilitychange', syncEffects, {passive: true});
     window.addEventListener('storage', function (event) {
-      if (event.key === KEY || event.key === LANG_KEY) {
+      if (event.key === KEY || event.key === SANTA_KEY || event.key === LANG_KEY || event.key === null) {
         updateTexts();
-        syncVisual();
+        syncEffects();
       }
     });
     if (motionQuery) {
       if (typeof motionQuery.addEventListener === 'function') {
-        motionQuery.addEventListener('change', syncVisual);
+        motionQuery.addEventListener('change', syncEffects);
       } else if (typeof motionQuery.addListener === 'function') {
-        motionQuery.addListener(syncVisual);
+        motionQuery.addListener(syncEffects);
       }
     }
   }
